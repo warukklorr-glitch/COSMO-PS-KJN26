@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmo Play Station</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-gray-100 min-h-screen p-4">
+
+    <div id="hal-operator" class="max-w-xl mx-auto hidden">
+        <h2 class="text-xl font-black text-cyan-400 mb-4 uppercase tracking-widest">Monitor Pesanan</h2>
+        <div id="list-pesanan" class="space-y-3"></div>
+    </div>
+
+    <div id="hal-konsumen" class="max-w-sm mx-auto">
+        <h1 class="text-xl font-black text-center text-cyan-400 mb-6 uppercase tracking-widest">Menu Cosmo PS</h1>
+        <div id="wadah-menu" class="space-y-2"></div>
+        <div class="mt-6 p-4 bg-slate-900 rounded-xl border border-blue-900 text-center">
+            <div class="text-xs text-blue-400 font-bold uppercase">Total Harga</div>
+            <div id="total-text" class="text-2xl font-black text-white">Rp 0</div>
+        </div>
+        <button onclick="kirimPesanan()" class="w-full mt-4 bg-gradient-to-r from-blue-600 to-cyan-500 py-4 rounded-xl font-black uppercase tracking-widest text-white shadow-lg">Kirim Pesanan</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAklu0gWnJQutvrGIPX-Hlaa90zS98nY38",
+            authDomain: "cosmos-b240a.firebaseapp.com",
+            projectId: "cosmos-b240a",
+            storageBucket: "cosmos-b240a.firebasestorage.app",
+            messagingSenderId: "447497705248",
+            appId: "1:447497705248:web:6ff442c5e0fc232b26a945"
+        };
+
+        const db = getFirestore(initializeApp(firebaseConfig));
+        
+        // DAFTAR MENU LENGKAP
+        const menuList = [
+            {n: "Tea Jus", h: 2000}, {n: "Marimas", h: 2000}, {n: "Es Teh", h: 3000},
+            {n: "Nutrisari", h: 4000}, {n: "White Coffe", h: 4000}, {n: "Cappucino", h: 5000},
+            {n: "Snack - Snack", h: 3000}, {n: "Indomie Goreng", h: 6000}, {n: "Indomie Goreng Telur", h: 9000},
+            {n: "Paket 1 PS3", h: 15000}, {n: "Paket Ramai PS4", h: 30000}
+        ];
+
+        let keranjang = {};
+        const isOperator = window.location.search.includes('mode=operator');
+
+        if (isOperator) {
+            document.getElementById('hal-operator').classList.remove('hidden');
+            document.getElementById('hal-konsumen').classList.add('hidden');
+            onSnapshot(query(collection(db, "pesanan"), orderBy("waktu", "desc")), (snap) => {
+                let html = "";
+                snap.forEach(d => {
+                    const data = d.data();
+                    html += `<div class="bg-slate-900 p-4 rounded-xl border border-blue-500">
+                        <p class="text-sm font-bold">${JSON.stringify(data.p).replace(/["{}]/g, '').replace(/:/g, ' x ').replace(/,/g, ', ')}</p>
+                        <p class="text-cyan-400 font-black mt-2">Total: Rp ${data.t.toLocaleString()}</p>
+                        <button onclick="selesai('${d.id}')" class="w-full mt-3 bg-green-600 py-2 rounded-lg font-black text-xs uppercase">Selesai</button>
+                    </div>`;
+                });
+                document.getElementById('list-pesanan').innerHTML = html;
+            });
+        } else {
+            menuList.forEach(item => {
+                keranjang[item.n] = 0;
+                document.getElementById('wadah-menu').innerHTML += `
+                <div class="flex justify-between items-center bg-slate-900 p-3 rounded-xl border border-blue-900">
+                    <div><div class="font-bold text-sm">${item.n}</div><div class="text-xs text-blue-400">Rp ${item.h}</div></div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="update('${item.n}', -1, ${item.h})" class="bg-slate-800 w-8 h-8 rounded-lg">-</button>
+                        <span id="qty-${item.n}" class="w-6 text-center font-bold">0</span>
+                        <button onclick="update('${item.n}', 1, ${item.h})" class="bg-slate-800 w-8 h-8 rounded-lg">+</button>
+                    </div>
+                </div>`;
+            });
+        }
+
+        window.update = (n, d, h) => {
+            keranjang[n] = Math.max(0, keranjang[n] + d);
+            document.getElementById('qty-'+n).innerText = keranjang[n];
+            let tot = 0;
+            menuList.forEach(i => tot += (keranjang[i.n] * i.h));
+            document.getElementById('total-text').innerText = "Rp " + tot.toLocaleString();
+        };
+
+        window.selesai = (id) => deleteDoc(doc(db, "pesanan", id));
+
+        window.kirimPesanan = async () => {
+            let p = {}; let t = 0;
+            menuList.forEach(i => { if(keranjang[i.n]>0) { p[i.n] = keranjang[i.n]; t += keranjang[i.n]*i.h; } });
+            if(t == 0) return alert("Pilih menu dulu!");
+            await addDoc(collection(db, "pesanan"), { p, t, waktu: new Date() });
+            alert("Pesanan terkirim!"); location.reload();
+        };
+    </script>
+</body>
+</html>
